@@ -1,7 +1,6 @@
 package com.example.ui.state
 
 import android.app.Application
-import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.analytics.AnalyticsCalculator
@@ -12,16 +11,8 @@ import com.example.data.model.FurnitureColor
 import com.example.data.model.GoalType
 import com.example.data.model.HouseRoomType
 import com.example.data.model.SmokingTrigger
-import com.example.data.repository.BehavioralInsightResult
-import com.example.data.repository.BehavioralSummary
-import com.example.data.repository.CoachContext
-import com.example.data.repository.CoachingPromptResult
-import com.example.data.repository.CravingCoachRepository
-import com.example.data.repository.FirebaseAiCoachRepository
 import com.example.data.repository.HabitRepository
 import com.example.util.DateUtils
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,33 +23,16 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-private const val TAG = "PuffLessViewModel"
-
 sealed interface AppUiState {
     data object Loading : AppUiState
     data object Onboarding : AppUiState
     data class Ready(val snapshot: DashboardSnapshot) : AppUiState
 }
 
-sealed interface PromptUiState {
-    data object Idle : PromptUiState
-    data object Loading : PromptUiState
-    data class Loaded(val result: CoachingPromptResult) : PromptUiState
-    data class Error(val message: String) : PromptUiState
-}
-
-sealed interface InsightUiState {
-    data object Idle : InsightUiState
-    data object Loading : InsightUiState
-    data class Loaded(val result: BehavioralInsightResult) : InsightUiState
-    data class Error(val message: String) : InsightUiState
-}
-
 class PuffLessViewModel(application: Application) : AndroidViewModel(application) {
 
     private val database = PuffLessDatabase.getInstance(application)
     private val repository = HabitRepository(database.habitDao())
-    private val coachRepository: CravingCoachRepository = FirebaseAiCoachRepository()
 
     init {
         viewModelScope.launch {
@@ -116,12 +90,6 @@ class PuffLessViewModel(application: Application) : AndroidViewModel(application
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = AppUiState.Loading
     )
-
-    private val _promptState = MutableStateFlow<PromptUiState>(PromptUiState.Idle)
-    val promptState: StateFlow<PromptUiState> = _promptState.asStateFlow()
-
-    private val _insightState = MutableStateFlow<InsightUiState>(InsightUiState.Idle)
-    val insightState: StateFlow<InsightUiState> = _insightState.asStateFlow()
 
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
@@ -243,75 +211,6 @@ class PuffLessViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun requestCravingPrompt(trigger: SmokingTrigger, snapshot: DashboardSnapshot) {
-        viewModelScope.launch {
-            _promptState.value = PromptUiState.Loading
-            try {
-                val context = CoachContext(
-                    trigger = trigger,
-                    todayCount = snapshot.todayCount,
-                    baselineCount = snapshot.profile.day1BaselineCount,
-                    dailyTarget = snapshot.dailyTarget,
-                    goalType = snapshot.profile.goalType,
-                    totalMoneySavedFormatted = DateUtils.formatCurrency(
-                        snapshot.profile.currencySymbol,
-                        snapshot.totalSaved
-                    ),
-                    minutesSinceLastCig = snapshot.minutesSinceLastCig,
-                    hourOfDay = DateUtils.hourOfDay(System.currentTimeMillis())
-                )
-                val result = coachRepository.getPersonalizedPrompt(context)
-                _promptState.value = PromptUiState.Loaded(result)
-            } catch (e: TimeoutCancellationException) {
-                Log.e(TAG, "Personalized prompt request timed out", e)
-                _promptState.value = PromptUiState.Error(
-                    "Coaching request timed out after 60 seconds. Check your connection and try again."
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to generate personalized craving prompt", e)
-                _promptState.value = PromptUiState.Error(
-                    e.localizedMessage ?: "Unable to reach the craving coach right now."
-                )
-            }
-        }
-    }
-
-    fun requestBehavioralInsight(snapshot: DashboardSnapshot) {
-        viewModelScope.launch {
-            _insightState.value = InsightUiState.Loading
-            try {
-                val totalLogs = snapshot.triggerStats.sumOf { it.count }
-                val postBaselineAvg = if (snapshot.last7Days.isNotEmpty()) {
-                    snapshot.last7Days.map { it.count }.average()
-                } else 0.0
-                val summary = BehavioralSummary(
-                    totalLogs = totalLogs,
-                    topTrigger = snapshot.topTrigger,
-                    triggerStats = snapshot.triggerStats,
-                    peakTimeWindow = snapshot.peakTimeWindow,
-                    baselineCount = snapshot.profile.day1BaselineCount,
-                    averagePostBaseline = postBaselineAvg
-                )
-                val result = coachRepository.getBehavioralInsight(summary)
-                _insightState.value = InsightUiState.Loaded(result)
-            } catch (e: TimeoutCancellationException) {
-                Log.e(TAG, "Behavioral insight request timed out", e)
-                _insightState.value = InsightUiState.Error(
-                    "Pattern analysis timed out after 60 seconds. Please try again."
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to generate behavioral insight", e)
-                _insightState.value = InsightUiState.Error(
-                    e.localizedMessage ?: "Unable to analyze behavioral patterns right now."
-                )
-            }
-        }
-    }
-
     fun recordCravingVictory(trigger: SmokingTrigger, promptUsed: String) {
         viewModelScope.launch {
             repository.logCravingVictory(trigger, promptUsed)
@@ -322,8 +221,6 @@ class PuffLessViewModel(application: Application) : AndroidViewModel(application
     fun resetAllData() {
         viewModelScope.launch {
             repository.resetAllData()
-            _promptState.value = PromptUiState.Idle
-            _insightState.value = InsightUiState.Idle
         }
     }
 }

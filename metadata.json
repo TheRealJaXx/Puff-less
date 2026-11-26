@@ -1,6 +1,6 @@
 {
   "name": "PuffLess",
-  "description": "A gamified smoking reduction habit tracker with Day 1 baseline tracking, trigger analysis, money saved and health milestones, and personalized AI craving coaching.",
+  "description": "A gamified smoking reduction habit tracker with Day 1 baseline tracking, trigger pattern analytics, money saved and health milestones, and an interactive isometric anime house sanctuary.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -35,11 +35,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -63,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -78,7 +75,6 @@ import com.example.data.model.SmokingTrigger
 import com.example.ui.components.GoalDatePickerDialog
 import com.example.ui.components.SectionEyebrow
 import com.example.ui.components.accentColor
-import com.example.ui.state.PromptUiState
 import com.example.ui.theme.LocalPuffLessColors
 import com.example.util.DateUtils
 import kotlinx.coroutines.delay
@@ -306,8 +302,6 @@ fun FinishDay1Dialog(
 @Composable
 fun CravingSosModal(
     snapshot: DashboardSnapshot,
-    promptState: PromptUiState,
-    onRequestPrompt: (SmokingTrigger) -> Unit,
     onVictory: (SmokingTrigger, String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -315,10 +309,6 @@ fun CravingSosModal(
     val ext = LocalPuffLessColors.current
     var selectedTrigger by remember { mutableStateOf(snapshot.topTrigger ?: SmokingTrigger.CRAVING) }
     var waveSecondsLeft by remember { mutableIntStateOf(45) }
-
-    LaunchedEffect(Unit) {
-        onRequestPrompt(selectedTrigger)
-    }
 
     LaunchedEffect(waveSecondsLeft) {
         if (waveSecondsLeft > 0) {
@@ -447,12 +437,9 @@ fun CravingSosModal(
                         color = if (selected) accent.copy(alpha = 0.14f) else Color.Transparent,
                         border = BorderStroke(1.dp, if (selected) accent else ext.hairline),
                         modifier = Modifier
-                            .heightIn(min = 42.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                selectedTrigger = trigger
-                                onRequestPrompt(trigger)
-                            }
+                            .clickable { selectedTrigger = trigger }
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
@@ -474,88 +461,29 @@ fun CravingSosModal(
                 border = BorderStroke(1.dp, ext.hairline),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                when (promptState) {
-                    PromptUiState.Idle, PromptUiState.Loading -> {
-                        Row(
-                            modifier = Modifier.padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text("Crafting personalized coaching...", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    is PromptUiState.Error -> {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "Coach Unavailable",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                            Text(
-                                text = promptState.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            OutlinedButton(
-                                onClick = { onRequestPrompt(selectedTrigger) },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text("Retry Coaching Prompt")
-                            }
-                        }
-                    }
-                    is PromptUiState.Loaded -> {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = promptState.result.headline,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                IconButton(
-                                    onClick = { onRequestPrompt(selectedTrigger) },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = "Refresh prompt",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                text = promptState.result.promptBody,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            HorizontalDivider(color = ext.hairline)
-                            Text(
-                                text = "Action · ${promptState.result.microAction}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SectionEyebrow(
+                        text = "${selectedTrigger.displayName.uppercase()} RESET TIP",
+                        color = selectedTrigger.accentColor()
+                    )
+                    Text(
+                        text = selectedTrigger.subtitle,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = selectedTrigger.quickTip,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
-            val promptSummary = (promptState as? PromptUiState.Loaded)?.result?.headline
-                ?: selectedTrigger.displayName
-
             Button(
                 onClick = {
-                    onVictory(selectedTrigger, promptSummary)
+                    onVictory(selectedTrigger, selectedTrigger.quickTip)
                     onDismiss()
                 },
                 shape = RoundedCornerShape(14.dp),

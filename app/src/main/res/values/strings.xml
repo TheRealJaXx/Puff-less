@@ -4,7 +4,6 @@
     <string name="nav_house">House</string>
     <string name="nav_patterns">Patterns</string>
     <string name="nav_rewards">Rewards</string>
-    <string name="firebase_sample_notice">Sample Coaching Preview — Enable Firebase in AI Studio to unlock live Gemini-powered craving prompts.</string>
     <string name="onboarding_title">Set Your Pack Baseline</string>
     <string name="onboarding_subtitle">Tell us what a packet costs and how many cigarettes are inside. Day 1 is a relaxed baseline game—just track your natural rhythm.</string>
     <string name="day1_mission_title">Day 1: Baseline Game</string>

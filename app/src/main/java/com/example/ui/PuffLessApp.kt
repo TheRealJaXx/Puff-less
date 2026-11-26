@@ -101,8 +101,6 @@ fun PuffLessApp(
     viewModel: PuffLessViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val promptState by viewModel.promptState.collectAsStateWithLifecycle()
-    val insightState by viewModel.insightState.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -172,10 +170,6 @@ fun PuffLessApp(
             if (showCravingSos) {
                 CravingSosModal(
                     snapshot = snapshot,
-                    promptState = promptState,
-                    onRequestPrompt = { trigger ->
-                        viewModel.requestCravingPrompt(trigger, snapshot)
-                    },
                     onVictory = { trigger, promptUsed ->
                         viewModel.recordCravingVictory(trigger, promptUsed)
                     },
@@ -303,17 +297,7 @@ fun PuffLessApp(
                                     )
                                 }
                                 composable(ROUTE_PATTERNS) {
-                                    PatternsCoachScreen(
-                                        snapshot = snapshot,
-                                        promptState = promptState,
-                                        insightState = insightState,
-                                        onRequestPrompt = { trigger ->
-                                            viewModel.requestCravingPrompt(trigger, snapshot)
-                                        },
-                                        onRequestInsight = {
-                                            viewModel.requestBehavioralInsight(snapshot)
-                                        }
-                                    )
+                                    PatternsCoachScreen(snapshot = snapshot)
                                 }
                                 composable(ROUTE_REWARDS) {
                                     RewardsScreen(snapshot = snapshot)
